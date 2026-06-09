@@ -49,6 +49,9 @@ proc buildOutputFilePath*(state: RecorderState): string =
   let timestamp = now().format("yyyy-MM-dd'_'HH-mm-ss")
   state.buildPlannedOutputPath(timestamp)
 
+proc ffmpegBaseArgs(): seq[string] =
+  @["-y", "-hide_banner", "-loglevel", "error", "-nostats"]
+
 proc addPulseInput(args: var seq[string], source: string) =
   args.add(@[
     "-f", "pulse",
@@ -62,14 +65,11 @@ proc buildRecordingArgsForFormat(state: RecorderState, outputPath, outputFormat:
   let systemEnabled = state.audioUsesSystem() and state.systemAudioSource != NoAudioSource
   let audioInputCount = (if micEnabled: 1 else: 0) + (if systemEnabled: 1 else: 0)
 
-  result = @[
-    "-y",
-    "-hide_banner",
-    "-loglevel", "error",
-    "-nostats",
+  result = ffmpegBaseArgs()
+  result.add(@[
     "-f", "x11grab",
     "-framerate", $state.fps
-  ]
+  ])
 
   if state.captureMode == CaptureModeWindow and state.targetWindowId.len > 0:
     result.add(@[
@@ -148,16 +148,13 @@ proc buildSegmentRecordingArgs*(state: RecorderState, outputPath: string): seq[s
 
 proc buildConcatArgs*(listPath, outputPath, outputFormat: string): seq[string] =
   # Final output is assembled from one or more MKV segments with stream copy.
-  result = @[
-    "-y",
-    "-hide_banner",
-    "-loglevel", "error",
-    "-nostats",
+  result = ffmpegBaseArgs()
+  result.add(@[
     "-f", "concat",
     "-safe", "0",
     "-i", listPath,
     "-c", "copy"
-  ]
+  ])
 
   if outputFormat == OutputFormatMp4:
     result.add(@["-movflags", "+faststart"])
@@ -165,16 +162,13 @@ proc buildConcatArgs*(listPath, outputPath, outputFormat: string): seq[string] =
   result.add(outputPath)
 
 proc buildRemuxArgs*(inputPath, outputPath: string): seq[string] =
-  @[
-    "-y",
-    "-hide_banner",
-    "-loglevel", "error",
-    "-nostats",
+  result = ffmpegBaseArgs()
+  result.add(@[
     "-i", inputPath,
     "-c", "copy",
     "-movflags", "+faststart",
     outputPath
-  ]
+  ])
 
 ############################
 # Preview Snapshots
@@ -182,15 +176,12 @@ proc buildRemuxArgs*(inputPath, outputPath: string): seq[string] =
 
 proc buildSnapshotArgs*(state: RecorderState, outputPath: string): seq[string] =
   # Preview captures a single desktop frame at a time to keep the UI simple.
-  @[
-    "-y",
-    "-hide_banner",
-    "-loglevel", "error",
-    "-nostats",
+  result = ffmpegBaseArgs()
+  result.add(@[
     "-nostdin",
     "-f", "x11grab",
     "-video_size", $state.desktopWidth & "x" & $state.desktopHeight,
     "-i", state.x11InputTarget(0, 0),
     "-frames:v", "1",
     outputPath
-  ]
+  ])

@@ -136,6 +136,11 @@ proc writeFailureLog(logPath, output: string) =
   except CatchableError:
     discard
 
+proc firstOutputLine(output: string; fallback = ""): string =
+  if output.len == 0:
+    return fallback
+  output.splitLines()[0].strip()
+
 proc nextSegmentPath(recorder: Recorder): string =
   recorder.sessionDir / ("segment_" & align($(recorder.segmentIndex + 1), 4, '0') & ".mkv")
 
@@ -178,11 +183,7 @@ proc finalizeRecording(recorder: Recorder, state: RecorderState) =
   recorder.lastExitCode = exitCode
   recorder.lastLogPath = recorder.currentLogPath
   recorder.lastEndedUnexpectedly = exitCode != 0
-  recorder.lastFailureSummary =
-    if output.len > 0:
-      output.splitLines()[0].strip()
-    else:
-      ""
+  recorder.lastFailureSummary = firstOutputLine(output)
   if exitCode != 0:
     writeFailureLog(recorder.currentLogPath, output)
     recorder.completionSerial.inc
@@ -194,11 +195,7 @@ proc finalizeRecording(recorder: Recorder, state: RecorderState) =
     recorder.lastExitCode = remuxExitCode
     if remuxExitCode != 0:
       recorder.lastEndedUnexpectedly = true
-      recorder.lastFailureSummary =
-        if remuxOutput.len > 0:
-          remuxOutput.splitLines()[0].strip()
-        else:
-          "Failed to remux recording to MP4."
+      recorder.lastFailureSummary = firstOutputLine(remuxOutput, "Failed to remux recording to MP4.")
       writeFailureLog(recorder.currentLogPath, remuxOutput)
       recorder.completionSerial.inc
     else:
@@ -230,11 +227,7 @@ proc clearExitedProcess(recorder: Recorder) =
     recorder.lastExitCode = exitCode
     recorder.lastLogPath = recorder.currentLogPath
     recorder.lastEndedUnexpectedly = not recorder.stopRequested and exitCode != 0
-    recorder.lastFailureSummary =
-      if output.len > 0:
-        output.splitLines()[0].strip()
-      else:
-        ""
+    recorder.lastFailureSummary = firstOutputLine(output)
     if recorder.currentLogPath.len > 0 and (output.len > 0 or exitCode != 0):
       writeFailureLog(recorder.currentLogPath, output)
     recorder.completionSerial.inc

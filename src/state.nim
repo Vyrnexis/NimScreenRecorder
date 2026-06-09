@@ -18,6 +18,11 @@ const
   ProfileShorts* = "Shorts"
   ProfileDemo* = "Demo"
   PresetFullScreen* = "Full Screen"
+  Preset3840x2160* = "3840x2160"
+  Preset2560x1440* = "2560x1440"
+  Preset1920x1080* = "1920x1080"
+  Preset1280x720* = "1280x720"
+  PresetShorts1080x1920* = "1080x1920 Shorts"
   PresetCustom* = "Custom"
   NoAudioSource* = "None"
   DefaultAudioSource* = "default"
@@ -47,11 +52,11 @@ const
 
   ResolutionPresetOptions* = @[
     PresetFullScreen,
-    "3840x2160",
-    "2560x1440",
-    "1920x1080",
-    "1280x720",
-    "1080x1920 Shorts",
+    Preset3840x2160,
+    Preset2560x1440,
+    Preset1920x1080,
+    Preset1280x720,
+    PresetShorts1080x1920,
     PresetCustom
   ]
 
@@ -203,7 +208,10 @@ proc resolvedOutputDir*(path: string): string =
   absolutePath(expanded)
 
 proc tryParseResolutionToken(token: string): tuple[ok: bool, width, height: int] =
-  let normalized = token.strip()
+  let chunks = token.strip().splitWhitespace()
+  if chunks.len == 0:
+    return (false, 0, 0)
+  let normalized = chunks[0]
   if 'x' notin normalized:
     return (false, 0, 0)
   let parts = normalized.split('x')
@@ -213,6 +221,11 @@ proc tryParseResolutionToken(token: string): tuple[ok: bool, width, height: int]
     result = (true, parts[0].parseInt(), parts[1].parseInt())
   except ValueError:
     result = (false, 0, 0)
+
+proc presetDimensions(preset: string): tuple[ok: bool, width, height: int] =
+  if preset in [PresetFullScreen, PresetCustom]:
+    return (false, 0, 0)
+  tryParseResolutionToken(preset)
 
 ############################
 # Environment Discovery
@@ -267,26 +280,6 @@ proc detectDefaultMonitorSource(): string =
   if cleaned.len == 0:
     return ""
   cleaned & ".monitor"
-
-proc detectMicrophoneSources*(): seq[string] =
-  result = @[NoAudioSource, DefaultAudioSource]
-  let allSources = detectAudioSources()
-  for source in allSources:
-    if source == NoAudioSource or source == DefaultAudioSource:
-      continue
-    if not source.endsWith(".monitor") and source notin result:
-      result.add(source)
-
-proc detectSystemAudioSources*(): seq[string] =
-  result = @[NoAudioSource]
-  let defaultMonitor = detectDefaultMonitorSource()
-  if defaultMonitor.len > 0:
-    result.add(defaultMonitor)
-
-  let allSources = detectAudioSources()
-  for source in allSources:
-    if source != NoAudioSource and source.endsWith(".monitor") and source notin result:
-      result.add(source)
 
 proc detectAudioSourceChoices*(): tuple[microphone, system: seq[string]] =
   let allSources = detectAudioSources()
@@ -384,16 +377,10 @@ proc matchingPreset*(state: RecorderState): string =
       state.posX == 0 and state.posY == 0:
     return PresetFullScreen
 
-  if state.width == 3840 and state.height == 2160:
-    return "3840x2160"
-  if state.width == 2560 and state.height == 1440:
-    return "2560x1440"
-  if state.width == 1920 and state.height == 1080:
-    return "1920x1080"
-  if state.width == 1280 and state.height == 720:
-    return "1280x720"
-  if state.width == 1080 and state.height == 1920:
-    return "1080x1920 Shorts"
+  for preset in ResolutionPresetOptions:
+    let dimensions = preset.presetDimensions()
+    if dimensions.ok and state.width == dimensions.width and state.height == dimensions.height:
+      return preset
 
   PresetCustom
 
@@ -449,28 +436,21 @@ proc centerCaptureRect*(state: RecorderState) =
 proc applyPreset*(state: RecorderState, preset: string) =
   state.captureMode = CaptureModeRegion
   state.clearWindowSelection()
-  case preset
-  of PresetFullScreen:
+  if preset == PresetFullScreen:
     state.setCaptureRect(0, 0, state.desktopWidth, state.desktopHeight)
-  of "3840x2160":
-    state.setCaptureSize(3840, 2160)
-  of "2560x1440":
-    state.setCaptureSize(2560, 1440)
-  of "1920x1080":
-    state.setCaptureSize(1920, 1080)
-  of "1280x720":
-    state.setCaptureSize(1280, 720)
-  of "1080x1920 Shorts":
-    state.setCaptureSize(1080, 1920)
   else:
-    state.preset = PresetCustom
+    let dimensions = preset.presetDimensions()
+    if dimensions.ok:
+      state.setCaptureSize(dimensions.width, dimensions.height)
+    else:
+      state.preset = PresetCustom
 
 proc applyProfile*(state: RecorderState, profile: string) =
   # Profiles are built-in templates for common recording workflows.
   state.profile = profile
   case profile
   of ProfileTutorial:
-    state.applyPreset("1920x1080")
+    state.applyPreset(Preset1920x1080)
     state.fps = 30
     state.countdown = 3
     state.duration = 0
@@ -479,7 +459,7 @@ proc applyProfile*(state: RecorderState, profile: string) =
     state.remuxToMp4 = true
     state.hideWhileRecording = false
   of ProfileShorts:
-    state.applyPreset("1080x1920 Shorts")
+    state.applyPreset(PresetShorts1080x1920)
     state.fps = 30
     state.countdown = 3
     state.duration = 0
@@ -488,7 +468,7 @@ proc applyProfile*(state: RecorderState, profile: string) =
     state.remuxToMp4 = false
     state.hideWhileRecording = false
   of ProfileDemo:
-    state.applyPreset("1280x720")
+    state.applyPreset(Preset1280x720)
     state.fps = 60
     state.countdown = 0
     state.duration = 0

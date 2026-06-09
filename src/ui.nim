@@ -965,23 +965,14 @@ proc beginRecording(ui: RecorderUi) =
     ui.startRecordingNow()
 
 proc openOutputFolder(ui: RecorderUi) =
-  # Launch detached so a file manager window cannot block app shutdown.
   let outputDir = resolvedOutputDir(ui.state.outputDir)
   if outputDir.len == 0:
     alert(ui.window, "Output folder is empty.", "Open Folder Failed")
     return
 
   createDir(outputDir)
-  try:
-    let process = startProcess(
-      "setsid",
-      args = @["-f", "xdg-open", outputDir],
-      options = {poUsePath, poDaemon, poStdErrToStdOut}
-    )
-    process.close()
+  if ui.openPath(outputDir, "Open Folder Failed"):
     ui.updateStatus("Opened output folder")
-  except CatchableError:
-    alert(ui.window, "Could not open the output folder.", "Open Folder Failed")
 
 ############################
 # GUI Project Settings

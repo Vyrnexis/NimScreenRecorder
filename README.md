@@ -11,7 +11,7 @@ It provides a desktop preview inside the main window, region and window capture 
 ## Features
 
 - Desktop preview panel with a draggable and resizable capture rectangle
-- Settings are persistant between launches
+- Settings are persistent between launches
 - Project settings for project name and output folder
 - Built-in recording profiles for tutorial, shorts, and demo workflows
 - Capture settings for region or window mode, presets, width, height, X, Y, selected window, and aspect-ratio feedback
@@ -46,7 +46,7 @@ Optional, depending on features:
 - `xdotool` for `Window` capture mode
 - `notify-send` for desktop notifications
 - `pactl` for audio-source discovery
-- `xdg-open` for `Open Folder`
+- `xdg-open` for opening folders, recordings, and logs
 
 The app still works for basic region recording if optional tools are missing, but the related features will not.
 Unavailable optional features are disabled in the UI automatically.
